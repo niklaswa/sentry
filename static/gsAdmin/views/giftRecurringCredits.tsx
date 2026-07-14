@@ -201,6 +201,7 @@ export function GiftRecurringCredits() {
   const [orgTokens, setOrgTokens] = useState('');
   const [csvOrgs, setCsvOrgs] = useState<TargetOrg[]>([]);
   const [csvFileName, setCsvFileName] = useState<string | null>(null);
+  const [notes, setNotes] = useState('');
   const [dryRun, setDryRun] = useState(true);
   const [skipCurrentPeriod, setSkipCurrentPeriod] = useState(false);
   const [results, setResults] = useState<ResultRow[] | null>(null);
@@ -355,6 +356,7 @@ export function GiftRecurringCredits() {
           amount: Math.round((amount ?? 0) * multiplier),
           billingPeriods,
           skipCurrentPeriod,
+          notes,
           dryRun,
         },
         options: {
@@ -419,7 +421,8 @@ export function GiftRecurringCredits() {
     billingPeriods !== null &&
     Number.isInteger(billingPeriods) &&
     billingPeriods >= 1 &&
-    billingPeriods <= MAX_BILLING_PERIODS;
+    billingPeriods <= MAX_BILLING_PERIODS &&
+    notes.trim().length > 0;
 
   return (
     <div>
@@ -588,6 +591,15 @@ export function GiftRecurringCredits() {
         <OrgCount>
           {orgs.length} unique target org{orgs.length === 1 ? '' : 's'}
         </OrgCount>
+        <label htmlFor="notes">Notes:</label>
+        <OrgTextarea
+          id="notes"
+          name="notes"
+          rows={2}
+          value={notes}
+          onChange={e => setNotes(e.target.value)}
+          placeholder="Why these orgs are being gifted"
+        />
         <CheckboxRow>
           <input
             type="checkbox"

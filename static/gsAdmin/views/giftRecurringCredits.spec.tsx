@@ -80,6 +80,7 @@ describe('GiftRecurringCredits', () => {
 
   async function fillRequiredFields() {
     await userEvent.type(screen.getByLabelText(/Amount per billing period/), '5000');
+    await userEvent.type(screen.getByLabelText('Notes:'), 'note');
   }
 
   it('submits a gift from textarea tokens, treating numeric tokens as org ids', async () => {
@@ -305,6 +306,7 @@ describe('GiftRecurringCredits', () => {
 
     expect(screen.getByText('Amount per billing period (GB):')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Amount per billing period/), '5');
+    await userEvent.type(screen.getByLabelText('Notes:'), 'note');
     await userEvent.type(screen.getByLabelText(/Target organizations/), 'acme');
 
     await userEvent.click(screen.getByTestId('gift-submit'));
