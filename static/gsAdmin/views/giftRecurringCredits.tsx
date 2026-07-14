@@ -201,6 +201,7 @@ export function GiftRecurringCredits() {
   const [orgTokens, setOrgTokens] = useState('');
   const [csvOrgs, setCsvOrgs] = useState<TargetOrg[]>([]);
   const [csvFileName, setCsvFileName] = useState<string | null>(null);
+  const [ticketUrl, setTicketUrl] = useState('');
   const [notes, setNotes] = useState('');
   const [dryRun, setDryRun] = useState(true);
   const [skipCurrentPeriod, setSkipCurrentPeriod] = useState(false);
@@ -356,6 +357,7 @@ export function GiftRecurringCredits() {
           amount: Math.round((amount ?? 0) * multiplier),
           billingPeriods,
           skipCurrentPeriod,
+          ticketUrl,
           notes,
           dryRun,
         },
@@ -591,6 +593,15 @@ export function GiftRecurringCredits() {
         <OrgCount>
           {orgs.length} unique target org{orgs.length === 1 ? '' : 's'}
         </OrgCount>
+        <label htmlFor="ticketUrl">Ticket URL (optional):</label>
+        <Input
+          type="url"
+          id="ticketUrl"
+          name="ticketUrl"
+          value={ticketUrl}
+          onChange={e => setTicketUrl(e.target.value)}
+          placeholder="https://linear.app/getsentry/issue/…"
+        />
         <label htmlFor="notes">Notes:</label>
         <OrgTextarea
           id="notes"

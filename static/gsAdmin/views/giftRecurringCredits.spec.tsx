@@ -80,6 +80,7 @@ describe('GiftRecurringCredits', () => {
 
   async function fillRequiredFields() {
     await userEvent.type(screen.getByLabelText(/Amount per billing period/), '5000');
+    await userEvent.type(screen.getByLabelText(/Ticket URL/), 'http://t/1');
     await userEvent.type(screen.getByLabelText('Notes:'), 'note');
   }
 
@@ -306,6 +307,7 @@ describe('GiftRecurringCredits', () => {
 
     expect(screen.getByText('Amount per billing period (GB):')).toBeInTheDocument();
     await userEvent.type(screen.getByLabelText(/Amount per billing period/), '5');
+    await userEvent.type(screen.getByLabelText(/Ticket URL/), 'http://t/1');
     await userEvent.type(screen.getByLabelText('Notes:'), 'note');
     await userEvent.type(screen.getByLabelText(/Target organizations/), 'acme');
 
@@ -337,6 +339,27 @@ describe('GiftRecurringCredits', () => {
       )
     );
     expect(screen.queryByText(/bad\.csv/)).not.toBeInTheDocument();
+  });
+
+  it('allows submitting without a ticket URL', async () => {
+    const postMock = MockApiClient.addMockResponse({
+      url: '/_admin/cells/us/gift-recurring-credits/',
+      method: 'POST',
+      body: {results: []},
+    });
+
+    render(<GiftRecurringCredits />);
+    await userEvent.type(screen.getByLabelText(/Amount per billing period/), '5000');
+    await userEvent.type(screen.getByLabelText('Notes:'), 'note');
+    await userEvent.type(screen.getByLabelText(/Target organizations/), 'acme');
+
+    await userEvent.click(screen.getByTestId('gift-submit'));
+
+    await waitFor(() => expect(postMock).toHaveBeenCalled());
+    expect(postMock).toHaveBeenCalledWith(
+      '/_admin/cells/us/gift-recurring-credits/',
+      expect.objectContaining({data: expect.objectContaining({ticketUrl: ''})})
+    );
   });
 
   it('disables submission without billing.admin', async () => {
