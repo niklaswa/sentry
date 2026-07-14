@@ -14,14 +14,13 @@ from sentry.backup.scopes import RelocationScope
 from sentry.db.models import (
     BoundedPositiveIntegerField,
     FlexibleForeignKey,
+    Model,
     cell_silo_model,
     sane_repr,
 )
 from sentry.db.models.fields.slug import SentrySlugField
 from sentry.db.models.manager.base import BaseManager
 from sentry.db.models.utils import slugify_instance
-from sentry.hybridcloud.outbox.base import ReplicatedCellModel
-from sentry.hybridcloud.outbox.category import OutboxCategory
 from sentry.locks import locks
 from sentry.utils.retries import TimedRetryPolicy
 from sentry.utils.snowflake import save_with_snowflake_id, snowflake_id_model
@@ -109,13 +108,12 @@ class TeamStatus:
 
 @snowflake_id_model
 @cell_silo_model
-class Team(ReplicatedCellModel):
+class Team(Model):
     """
     A team represents a group of individuals which maintain ownership of projects.
     """
 
     __relocation_scope__ = RelocationScope.Organization
-    category = OutboxCategory.TEAM_UPDATE
 
     organization = FlexibleForeignKey("sentry.Organization")
     slug = SentrySlugField()

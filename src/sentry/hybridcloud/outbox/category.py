@@ -27,7 +27,7 @@ class OutboxCategory(IntEnum):
     PROJECT_UPDATE = 8
     API_APPLICATION_UPDATE = 9
     SENTRY_APP_INSTALLATION_UPDATE = 10
-    TEAM_UPDATE = 11
+    UNUSED_EIGHT = 11  # was TEAM_UPDATE, no longer in use
     ORGANIZATION_INTEGRATION_UPDATE = 12
     UNUSUED_THREE = 13
     SEND_SIGNAL = 14
@@ -277,7 +277,7 @@ class OutboxScope(IntEnum):
             OutboxCategory.POST_ORGANIZATION_PROVISION,
             OutboxCategory.DISABLE_AUTH_PROVIDER,
             OutboxCategory.ORGANIZATION_MAPPING_CUSTOMER_ID_UPDATE,
-            OutboxCategory.TEAM_UPDATE,
+            OutboxCategory.UNUSED_EIGHT,
             OutboxCategory.AUTH_PROVIDER_UPDATE,
             OutboxCategory.ORGANIZATION_MEMBER_TEAM_UPDATE,
             OutboxCategory.API_KEY_UPDATE,
