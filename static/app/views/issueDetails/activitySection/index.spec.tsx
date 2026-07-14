@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/react';
 import {CommitFixture} from 'sentry-fixture/commit';
 import {GroupFixture} from 'sentry-fixture/group';
 import {OrganizationFixture} from 'sentry-fixture/organization';
@@ -1537,4 +1538,107 @@ describe('ActivitySection', () => {
     expect(screen.getByText(/by Sentry on GitHub/)).toBeInTheDocument();
     expect(screen.queryByText('sentry[bot]')).not.toBeInTheDocument();
   });
+
+  it.each([
+    [GroupActivityType.PULL_REQUEST_REOPENED, 'Pull Request Reopened'],
+    [GroupActivityType.PULL_REQUEST_MERGED, 'Pull Request Merged'],
+    [GroupActivityType.PULL_REQUEST_UNLINKED, 'Pull Request Unlinked'],
+  ] as const)('renders %s in the legacy activity UI', async (type, title) => {
+    const pullRequest = PullRequestFixture();
+    const prGroup = GroupFixture({
+      activity: [
+        {
+          type,
+          id: `pr-${type}`,
+          dateCreated: '2020-01-01T00:00:00',
+          data: {pullRequest},
+          user: null,
+        } as GroupActivity,
+      ],
+      project,
+    });
+
+    render(
+      <GroupDataContextProvider group={prGroup} project={prGroup.project}>
+        <ActivitySection group={prGroup} />
+      </GroupDataContextProvider>
+    );
+
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', {name: 'example/repo-name #3: Fix first issue'})
+    ).toHaveAttribute('href', pullRequest.externalUrl);
+  });
+
+  it.each([
+    [GroupActivityType.PULL_REQUEST_REOPENED, 'Pull request reopened'],
+    [GroupActivityType.PULL_REQUEST_MERGED, 'Pull request merged'],
+    [GroupActivityType.PULL_REQUEST_UNLINKED, 'Pull request unlinked'],
+  ] as const)('renders %s in the new activity UI', async (type, title) => {
+    const pullRequest = PullRequestFixture();
+    const prGroup = GroupFixture({
+      activity: [
+        {
+          type,
+          id: `pr-${type}`,
+          dateCreated: '2020-01-01T00:00:00',
+          data: {pullRequest},
+          user: null,
+        } as GroupActivity,
+      ],
+      project,
+    });
+
+    render(
+      <GroupDataContextProvider group={prGroup} project={prGroup.project}>
+        <ActivitySection group={prGroup} />
+      </GroupDataContextProvider>,
+      {
+        organization: OrganizationFixture({features: ['issue-activity-feed-v2']}),
+      }
+    );
+
+    expect(await screen.findByText(title)).toBeInTheDocument();
+    expect(screen.getByText(/on GitHub/)).toBeInTheDocument();
+    expect(screen.getByRole('link', {name: '#3'})).toHaveAttribute(
+      'href',
+      pullRequest.externalUrl
+    );
+  });
+
+  it.each([[[]], [['issue-activity-feed-v2']]] as const)(
+    'captures unknown activity types with features %j',
+    features => {
+      const captureMessage = jest
+        .spyOn(Sentry, 'captureMessage')
+        .mockImplementation(() => '');
+      const unknownType = 'future_activity';
+      const unknownActivityGroup = GroupFixture({
+        activity: [
+          {
+            type: unknownType,
+            id: 'unknown-activity',
+            dateCreated: '2020-01-01T00:00:00',
+            data: {},
+            user: null,
+          } as unknown as GroupActivity,
+        ],
+        project,
+      });
+
+      render(
+        <GroupDataContextProvider
+          group={unknownActivityGroup}
+          project={unknownActivityGroup.project}
+        >
+          <ActivitySection group={unknownActivityGroup} />
+        </GroupDataContextProvider>,
+        {organization: OrganizationFixture({features: [...features]})}
+      );
+
+      expect(captureMessage).toHaveBeenCalledWith(
+        `Unknown group activity type: ${unknownType}`
+      );
+    }
+  );
 });

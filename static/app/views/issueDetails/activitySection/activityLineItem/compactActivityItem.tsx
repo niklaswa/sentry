@@ -1,4 +1,5 @@
 import {Fragment} from 'react';
+import * as Sentry from '@sentry/react';
 
 import {Link} from '@sentry/scraps/link';
 
@@ -39,7 +40,10 @@ function getAuthorName(item: GroupActivity) {
   }
   if (
     (item.type === GroupActivityType.SET_RESOLVED_IN_PULL_REQUEST ||
-      item.type === GroupActivityType.PULL_REQUEST_CLOSED) &&
+      item.type === GroupActivityType.PULL_REQUEST_CLOSED ||
+      item.type === GroupActivityType.PULL_REQUEST_REOPENED ||
+      item.type === GroupActivityType.PULL_REQUEST_MERGED ||
+      item.type === GroupActivityType.PULL_REQUEST_UNLINKED) &&
     item.data.pullRequest?.author?.name &&
     !item.data.pullRequest.author.email?.endsWith('@localhost')
   ) {
@@ -356,6 +360,42 @@ export function getCompactGroupActivityItem({
           : tct('by [author]', {author}),
       };
     }
+    case GroupActivityType.PULL_REQUEST_REOPENED: {
+      const pullRequest = activity.data.pullRequest;
+      return {
+        title: t('Pull request reopened'),
+        details: pullRequest
+          ? tct('on [provider] [pullRequest]', {
+              provider: getPullRequestProvider(pullRequest),
+              pullRequest: <PullRequestChip pullRequest={pullRequest} />,
+            })
+          : null,
+      };
+    }
+    case GroupActivityType.PULL_REQUEST_MERGED: {
+      const pullRequest = activity.data.pullRequest;
+      return {
+        title: t('Pull request merged'),
+        details: pullRequest
+          ? tct('on [provider] [pullRequest]', {
+              provider: getPullRequestProvider(pullRequest),
+              pullRequest: <PullRequestChip pullRequest={pullRequest} />,
+            })
+          : null,
+      };
+    }
+    case GroupActivityType.PULL_REQUEST_UNLINKED: {
+      const pullRequest = activity.data.pullRequest;
+      return {
+        title: t('Pull request unlinked'),
+        details: pullRequest
+          ? tct('on [provider] [pullRequest]', {
+              provider: getPullRequestProvider(pullRequest),
+              pullRequest: <PullRequestChip pullRequest={pullRequest} />,
+            })
+          : null,
+      };
+    }
     case GroupActivityType.SET_UNRESOLVED: {
       if ('forecast' in activity.data && activity.data.forecast) {
         return {
@@ -596,6 +636,10 @@ export function getCompactGroupActivityItem({
       };
     }
   }
+
+  Sentry.captureMessage(
+    `Unknown group activity type: ${(activity as GroupActivity).type}`
+  );
 
   return {
     title: t('Activity'),
