@@ -2151,6 +2151,38 @@ class OrganizationReplayIndexTest(APITestCase, ReplaysSnubaTestCase):
             assert "data" in response_data
             assert len(response_data["data"]) == 0
 
+    def test_get_replays_partial_replay_does_not_stall_pagination(self) -> None:
+        """A replay missing its 0th segment must not consume a pagination slot.
+
+        Partial replays -- those missing ``segment_id = 0`` -- are dropped from the final,
+        aggregated output. If the id-collecting sub-query does not exclude them, a cluster of such
+        replays (e.g. produced by an ingestion gap) can fill entire pages and hide the older, intact
+        replays that sort behind them under the default "-started_at" ordering.
+        """
+        project = self.create_project(teams=[self.team])
+
+        # An older, complete replay (has segment_id=0).
+        complete_replay_id = uuid.uuid4().hex
+        complete_ts = datetime.datetime.now() - datetime.timedelta(minutes=10)
+        self.store_replays(mock_replay(complete_ts, project.id, complete_replay_id, segment_id=0))
+
+        # A newer, partial replay (no segment_id=0). It sorts ahead of the complete replay under
+        # "-started_at", so without the segment_id=0 sub-query filter it would occupy the only slot
+        # on page one and then be dropped, returning an empty page and hiding the complete replay.
+        partial_replay_id = uuid.uuid4().hex
+        partial_ts = datetime.datetime.now() - datetime.timedelta(minutes=1)
+        self.store_replays(mock_replay(partial_ts, project.id, partial_replay_id, segment_id=1))
+        self.store_replays(mock_replay(partial_ts, project.id, partial_replay_id, segment_id=2))
+
+        with self.feature(self.features):
+            response = self.get_success_response(
+                self.organization.slug,
+                orderBy="-started_at",
+                per_page=1,
+            )
+            response_data = response.json()
+            assert [row["id"] for row in response_data["data"]] == [complete_replay_id]
+
     def test_new_errors_column(self) -> None:
         project = self.create_project(teams=[self.team])
 

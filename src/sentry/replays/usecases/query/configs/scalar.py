@@ -157,3 +157,32 @@ def can_scalar_search_subquery(
 
     # The set of filters are considered valid if the function did not return early.
     return True
+
+
+def can_apply_segment_zero_filter(search_filters: Sequence[QueryToken]) -> bool:
+    """Return "True" if the scalar sub-query can be restricted to ``segment_id = 0``.
+
+    Restricting the sub-query to a replay's initial segment keeps ``started_at`` (and every other
+    static field) exact and, crucially, stops *partial* replays -- those whose ``segment_id = 0``
+    row falls outside the queried window, which happens in bulk around an ingestion gap -- from
+    consuming pagination slots only to be dropped from the final, aggregated output.
+
+    It is only safe to do this when no *varying* field is searched. Varying fields (``urls``,
+    ``error_ids``, ``trace_ids`` and tags) live on segments other than the zeroth one, so filtering
+    them against ``segment_id = 0`` would incorrectly discard matches. Unknown fields are treated as
+    tags, which also vary, so they disqualify the optimization as well.
+    """
+    for search_filter in search_filters:
+        if isinstance(search_filter, str):
+            continue
+        elif isinstance(search_filter, ParenExpression):
+            if not can_apply_segment_zero_filter(search_filter.children):
+                return False
+        else:
+            name = search_filter.key.name
+            # A varying field, or an unknown field (which is handled as a tag), lives on non-zero
+            # segments and therefore can not be constrained to the initial segment.
+            if name in varying_search_config or name not in static_search_config:
+                return False
+
+    return True

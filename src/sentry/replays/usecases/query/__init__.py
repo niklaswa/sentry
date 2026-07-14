@@ -194,6 +194,7 @@ from sentry.replays.usecases.query.configs.aggregate import search_config as agg
 from sentry.replays.usecases.query.configs.aggregate_sort import sort_config as agg_sort_config
 from sentry.replays.usecases.query.configs.aggregate_sort import sort_is_scalar_compatible
 from sentry.replays.usecases.query.configs.scalar import (
+    can_apply_segment_zero_filter,
     can_scalar_search_subquery,
     scalar_search_config,
 )
@@ -337,12 +338,16 @@ def _query_using_scalar_strategy(
             period_stop,
         )
 
-    # NOTE: This query may return replay-ids which do not have a segment_id 0 row. These replays
-    # will be removed from the final output and could lead to pagination peculiarities. In
-    # practice, this is not expected to be noticable by the end-user.
+    # NOTE: Without a "segment_id = 0" condition this query may return replay-ids which do not have
+    # a segment_id 0 row. Those replays are removed from the final (aggregated) output, which leads
+    # to pagination peculiarities: a page can come back mostly empty even though matching replays
+    # exist further down the sort. This is dramatically amplified around an ingestion gap, where a
+    # large cluster of partial replays (segments whose zeroth segment was never ingested) can fill
+    # entire pages and stall pagination through the older, intact replays.
     #
-    # To fix this issue remove the ability to search against "varying" columns and apply a
-    # "segment_id = 0" condition to the WHERE clause.
+    # We therefore constrain the sub-query to the initial segment whenever it is safe -- i.e. when
+    # the search does not touch a "varying" column, whose values live on non-zero segments. When a
+    # varying column is searched we must keep scanning every segment and accept the peculiarity.
 
     try:
         where = handle_search_filters(scalar_search_config, search_filters)
@@ -360,15 +365,19 @@ def _query_using_scalar_strategy(
             period_stop,
         )
 
+    where_conditions = [
+        Condition(Column("project_id"), Op.IN, project_ids),
+        Condition(Column("timestamp"), Op.LT, period_stop),
+        Condition(Column("timestamp"), Op.GTE, period_start),
+        *where,
+    ]
+    if can_apply_segment_zero_filter(search_filters):
+        where_conditions.append(Condition(Column("segment_id"), Op.EQ, 0))
+
     query = Query(
         match=Entity("replays"),
         select=[Column("replay_id")],
-        where=[
-            Condition(Column("project_id"), Op.IN, project_ids),
-            Condition(Column("timestamp"), Op.LT, period_stop),
-            Condition(Column("timestamp"), Op.GTE, period_start),
-            *where,
-        ],
+        where=where_conditions,
         orderby=orderby,
         groupby=[Column("replay_id")],
         granularity=Granularity(3600),
